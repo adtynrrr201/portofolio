@@ -1,0 +1,86 @@
+
+variables:
+  DOCKER_HUB_USERNAME: your-dockerhub-username  # Change this to your Docker Hub username
+  BACKEND_IMAGE_NAME: $DOCKER_HUB_USERNAME/backend
+  FRONTEND_IMAGE_NAME: $DOCKER_HUB_USERNAME/frontend
+  IMAGE_TAG: "1.0"
+
+stages:
+  - build
+  - test
+  - push
+  - deploy
+
+build-backend:
+  stage: build
+  image: docker:20.10.16
+  services:
+    - docker:20.10.16-dind
+  script:
+    - echo "Building backend Docker image..."
+    - docker build -t $BACKEND_IMAGE_NAME:$IMAGE_TAG ./backend
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+build-frontend:
+  stage: build
+  image: docker:20.10.16
+  services:
+    - docker:20.10.16-dind
+  script:
+    - echo "Building frontend Docker image..."
+    - docker build -t $FRONTEND_IMAGE_NAME:$IMAGE_TAG ./portfolio-react
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+test-backend:
+  stage: test
+  image: python:3.12
+  script:
+    - echo "Running backend tests..."
+    - pip install -r ./backend/requirements.txt
+    - cd backend
+    - python manage.py test
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+push-backend:
+  stage: push
+  image: docker:20.10.16
+  services:
+    - docker:20.10.16-dind
+  script:
+    - echo "Logging in to Docker Hub..."
+    - echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+    - echo "Pushing backend image to Docker Hub..."
+    - docker push $BACKEND_IMAGE_NAME:$IMAGE_TAG
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+push-frontend:
+  stage: push
+  image: docker:20.10.16
+  services:
+    - docker:20.10.16-dind
+  script:
+    - echo "Logging in to Docker Hub..."
+    - echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+    - echo "Pushing frontend image to Docker Hub..."
+    - docker push $FRONTEND_IMAGE_NAME:$IMAGE_TAG
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+deploy:
+  stage: deploy
+  image:
+    name: bitnami/kubectl:latest
+    entrypoint: [""]
+  script:
+    - echo "Deploying to Kubernetes..."
+    - kubectl config get-contexts
+    - kubectl config use-context my-kube-context  # Change this to your Kubernetes context name
+    - sed -i "s|your-dockerhub-username/backend:latest|$BACKEND_IMAGE_NAME:$IMAGE_TAG|g" k8s/backend-deployment.yml
+    - sed -i "s|your-dockerhub-username/frontend:latest|$FRONTEND_IMAGE_NAME:$IMAGE_TAG|g" k8s/frontend-deployment.yml
+    - kubectl apply -f k8s/
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"

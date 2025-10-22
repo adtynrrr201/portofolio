@@ -1,0 +1,10 @@
+{
+  "python.defaultInterpreterPath": "/home/adityanur/Documents/project/local-setup/backend/local-dev/venv/bin/python",
+  "python.pythonPath": "/home/adityanur/Documents/project/local-setup/backend/local-dev/venv/bin/python",
+  "python.analysis.extraPaths": [
+    "./backend/services/core",
+    "./backend/portfolio",
+    "./local-setup/backend"
+  ],
+  "python.analysis.typeCheckingMode": "off"
+}
